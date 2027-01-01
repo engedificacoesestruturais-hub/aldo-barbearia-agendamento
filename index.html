@@ -220,6 +220,51 @@
       text-align: center;
     }
 
+    .sinal-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 6px 0 12px;
+    }
+    .sinal-btn {
+      padding: 12px 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .sinal-btn.selected {
+      background: var(--gold);
+      color: #111318;
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+    .pix-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .pix-box strong { color: var(--gold); }
+    .btn-copy {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--gold);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
     footer {
       text-align: center;
       font-size: 12px;
@@ -260,13 +305,14 @@
     </div>
 
     <div class="card">
-      <div class="card-title">4. Pagamento</div>
-      <label for="pagamento">Como prefere pagar?</label>
-      <select id="pagamento">
-        <option value="Pix (antecipado ou no local)">Pix (antecipado ou no local)</option>
-        <option value="Cartão no local">Cartão no local</option>
-        <option value="Dinheiro no local">Dinheiro no local</option>
-      </select>
+      <div class="card-title">4. Sinal no Pix</div>
+      <label>Quanto quer antecipar para reservar?</label>
+      <div class="sinal-grid" id="lista-sinal"></div>
+      <div class="pix-box" id="pix-info"></div>
+      <div id="pix-qr" style="display:flex;justify-content:center;margin:14px 0 4px;"></div>
+      <button type="button" class="btn-copy" id="btn-copiar-pix">Copiar chave Pix</button>
+      <button type="button" class="btn-copy" id="btn-copiar-cola">Copiar Pix copia e cola</button>
+      <p style="font-size:13px;color:var(--muted);margin-top:10px;">Pague o sinal no Pix e envie o comprovante no WhatsApp ao confirmar. O restante, se houver, você paga no local.</p>
     </div>
 
     <div class="card">
@@ -275,7 +321,7 @@
         Selecione um serviço, uma data e um horário acima.
       </div>
       <p class="error-msg" id="erro">Preencha seu nome, selecione o serviço, a data e o horário.</p>
-      <button class="btn-submit" id="btn-confirmar">Confirmar pelo WhatsApp</button>
+      <button class="btn-submit" id="btn-confirmar">Enviar comprovante e confirmar no WhatsApp</button>
     </div>
 
     <footer>
@@ -283,16 +329,20 @@
     </footer>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     // Troque pelo número oficial da barbearia (55 + DDD + número, apenas dígitos)
     const TELEFONE_BARBEARIA = "5574999575188";
+    const CHAVE_PIX = "74999575188";
+    const RECEBEDOR_PIX = "Aldo Santana Nobre";
+    const PERCENTUAIS_SINAL = [30, 50, 75, 100];
 
     const SERVICOS = [
-      { nome: "Corte masculino", duracao: "40 min", preco: "R$ 30,00" },
-      { nome: "Barba completa", duracao: "30 min", preco: "R$ 20,00" },
-      { nome: "Corte + Barba", duracao: "60 min", preco: "R$ 50,00" },
-      { nome: "Pezinho / Acabamento", duracao: "15 min", preco: "R$ 5,00" },
-      { nome: "Sobrancelha", duracao: "15 min", preco: "R$ 5,00" }
+      { nome: "Corte masculino", duracao: "40 min", valor: 30 },
+      { nome: "Barba completa", duracao: "30 min", valor: 20 },
+      { nome: "Corte + Barba", duracao: "60 min", valor: 50 },
+      { nome: "Pezinho / Acabamento", duracao: "15 min", valor: 5 },
+      { nome: "Sobrancelha", duracao: "15 min", valor: 5 }
     ];
 
     const HORARIOS = [
@@ -303,13 +353,61 @@
 
     let servicoSelecionado = SERVICOS[0];
     let horarioSelecionado = null;
+    let percentualSinal = 50;
+
+    function formatarReais(v) {
+      return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+    function valorSinal() { return servicoSelecionado.valor * percentualSinal / 100; }
+    function valorRestante() { return servicoSelecionado.valor - valorSinal(); }
+
+    function pixCampo(id, valor) {
+      return id + String(valor.length).padStart(2, "0") + valor;
+    }
+    function pixCrc16(payload) {
+      let crc = 0xFFFF;
+      for (let i = 0; i < payload.length; i++) {
+        crc ^= payload.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) {
+          crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+          crc &= 0xFFFF;
+        }
+      }
+      return crc.toString(16).toUpperCase().padStart(4, "0");
+    }
+    function pixCopiaECola() {
+      const conta = pixCampo("00", "BR.GOV.BCB.PIX") + pixCampo("01", "+55" + CHAVE_PIX);
+      let payload =
+        pixCampo("00", "01") +
+        pixCampo("26", conta) +
+        pixCampo("52", "0000") +
+        pixCampo("53", "986") +
+        pixCampo("54", valorSinal().toFixed(2)) +
+        pixCampo("58", "BR") +
+        pixCampo("59", "ALDO SANTANA NOBRE") +
+        pixCampo("60", "JAGUARARI") +
+        pixCampo("62", pixCampo("05", "***")) +
+        "6304";
+      return payload + pixCrc16(payload);
+    }
+    function desenharQrPix() {
+      const alvo = document.getElementById("pix-qr");
+      alvo.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(alvo, { text: pixCopiaECola(), width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+        alvo.firstChild.style.background = "#fff";
+        alvo.firstChild.style.padding = "10px";
+        alvo.firstChild.style.borderRadius = "10px";
+      }
+    }
 
     const listaServicos = document.getElementById("lista-servicos");
     const listaHorarios = document.getElementById("lista-horarios");
     const inputData = document.getElementById("data");
     const inputNome = document.getElementById("nome");
     const inputTelefone = document.getElementById("telefone");
-    const selectPagamento = document.getElementById("pagamento");
+    const listaSinal = document.getElementById("lista-sinal");
+    const pixInfo = document.getElementById("pix-info");
     const resumo = document.getElementById("resumo");
     const erro = document.getElementById("erro");
 
@@ -338,7 +436,7 @@
             <div class="service-name">${s.nome}</div>
             <div class="service-meta">Duração média: ${s.duracao}</div>
           </div>
-          <div class="service-price">${s.preco}</div>
+          <div class="service-price">${formatarReais(s.valor)}</div>
         `;
         div.addEventListener("click", () => {
           servicoSelecionado = s;
@@ -365,17 +463,61 @@
       });
     }
 
+    function renderizarSinal() {
+      listaSinal.innerHTML = "";
+      PERCENTUAIS_SINAL.forEach((pc) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sinal-btn" + (percentualSinal === pc ? " selected" : "");
+        btn.textContent = pc + "%";
+        btn.addEventListener("click", () => {
+          percentualSinal = pc;
+          renderizarSinal();
+          atualizarResumo();
+        });
+        listaSinal.appendChild(btn);
+      });
+      pixInfo.innerHTML =
+        `<strong>Sinal (${percentualSinal}%):</strong> ${formatarReais(valorSinal())}<br>` +
+        `<strong>Restante no local:</strong> ${formatarReais(valorRestante())}<br>` +
+        `<strong>Chave Pix:</strong> ${CHAVE_PIX}<br>` +
+        `<strong>Recebedor:</strong> ${RECEBEDOR_PIX}`;
+      desenharQrPix();
+    }
+
+    document.getElementById("btn-copiar-cola").addEventListener("click", async (ev) => {
+      try {
+        await navigator.clipboard.writeText(pixCopiaECola());
+        ev.target.textContent = "Pix copia e cola copiado!";
+      } catch (e) {
+        ev.target.textContent = "Não consegui copiar, use o QR Code";
+      }
+      setTimeout(() => { ev.target.textContent = "Copiar Pix copia e cola"; }, 2500);
+    });
+
+    document.getElementById("btn-copiar-pix").addEventListener("click", async (ev) => {
+      try {
+        await navigator.clipboard.writeText(CHAVE_PIX);
+        ev.target.textContent = "Chave Pix copiada!";
+      } catch (e) {
+        ev.target.textContent = "Chave Pix: " + CHAVE_PIX;
+      }
+      setTimeout(() => { ev.target.textContent = "Copiar chave Pix"; }, 2500);
+    });
+
     function atualizarResumo() {
       const dataBR = formatarDataBR(inputData.value);
       resumo.innerHTML = `
-        <strong>Serviço:</strong> ${servicoSelecionado.nome} (${servicoSelecionado.preco})<br>
+        <strong>Serviço:</strong> ${servicoSelecionado.nome} (${formatarReais(servicoSelecionado.valor)})<br>
         <strong>Data:</strong> ${dataBR || "Não selecionada"}<br>
         <strong>Horário:</strong> ${horarioSelecionado || "Não selecionado"}<br>
-        <strong>Pagamento:</strong> ${selectPagamento.value}
+        <strong>Sinal no Pix (${percentualSinal}%):</strong> ${formatarReais(valorSinal())}<br>
+        <strong>Restante no local:</strong> ${formatarReais(valorRestante())}
       `;
+      renderizarSinal();
     }
 
-    [inputData, selectPagamento].forEach((el) => el.addEventListener("change", atualizarResumo));
+    inputData.addEventListener("change", atualizarResumo);
 
     document.getElementById("btn-confirmar").addEventListener("click", () => {
       const nome = inputNome.value.trim();
@@ -393,10 +535,12 @@
         `Olá, Aldo Barbearia! Quero confirmar meu agendamento:\n\n` +
         `*Cliente:* ${nome}\n` +
         (tel ? `*WhatsApp:* ${tel}\n` : "") +
-        `*Serviço:* ${servicoSelecionado.nome} (${servicoSelecionado.preco})\n` +
+        `*Serviço:* ${servicoSelecionado.nome} (${formatarReais(servicoSelecionado.valor)})\n` +
         `*Data:* ${dataBR}\n` +
         `*Horário:* ${horarioSelecionado}\n` +
-        `*Pagamento:* ${selectPagamento.value}`;
+        `*Sinal no Pix (${percentualSinal}%):* ${formatarReais(valorSinal())}\n` +
+        `*Restante no local:* ${formatarReais(valorRestante())}\n\n` +
+        `Segue o comprovante do Pix em anexo.`;
 
       const url = `https://wa.me/${TELEFONE_BARBEARIA}?text=${encodeURIComponent(mensagem)}`;
       window.open(url, "_blank");
