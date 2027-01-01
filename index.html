@@ -317,7 +317,7 @@
       <div id="pix-qr" style="display:flex;justify-content:center;margin:14px 0 4px;"></div>
       <button type="button" class="btn-copy" id="btn-copiar-pix">Copiar chave Pix</button>
       <button type="button" class="btn-copy" id="btn-copiar-cola">Copiar Pix copia e cola</button>
-      <p style="font-size:13px;color:var(--muted);margin-top:10px;">Pague o sinal no Pix e envie o comprovante no WhatsApp ao confirmar. Você tem 15 minutos para pagar e enviar o comprovante; depois disso o horário volta a ficar livre. O restante, se houver, você paga no local.</p>
+      <p style="font-size:13px;color:var(--muted);margin-top:10px;">Pague o sinal no Pix e envie o comprovante no WhatsApp ao confirmar. Seu horário fica reservado até o barbeiro confirmar. O restante, se houver, você paga no local.</p>
     </div>
 
     <div class="card">
@@ -462,10 +462,8 @@
         (dados.documents || []).forEach((doc) => {
           const f = doc.fields || {};
           if (f.data && f.data.stringValue === inputData.value && f.hora) {
-            // Pendente ha mais de 15 minutos sem confirmacao: horario livre de novo.
-            const criado = f.criadaEm && f.criadaEm.timestampValue ? new Date(f.criadaEm.timestampValue).getTime() : 0;
-            const expirado = (!f.status || f.status.stringValue === "pendente") && criado && (Date.now() - criado > 15 * 60 * 1000);
-            if (!expirado) horariosOcupados.add(f.hora.stringValue);
+            // Horario reservado fica bloqueado ate o barbeiro confirmar ou cancelar.
+            horariosOcupados.add(f.hora.stringValue);
           }
         });
       } catch (e) { /* sem conexão: mostra todos, a reserva confere de novo ao confirmar */ }
