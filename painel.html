@@ -76,17 +76,13 @@
     document.getElementById("btn-entrar").addEventListener("click", async () => {
       erroLogin.style.display = "none";
       try {
-        await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+        await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       } catch (e) {
         erroLogin.textContent = "Não consegui entrar: " + e.message;
         erroLogin.style.display = "block";
       }
     });
     document.getElementById("btn-sair").addEventListener("click", () => auth.signOut());
-    auth.getRedirectResult().catch((e) => {
-      erroLogin.textContent = "Não consegui entrar: " + e.message;
-      erroLogin.style.display = "block";
-    });
 
     function formatarReais(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
