@@ -39,8 +39,17 @@
       <p>Painel do barbeiro — reservas da página online</p>
     </header>
     <div id="area-login" class="card">
-      <p style="font-size:15px;line-height:1.6;margin-bottom:14px;">Entre com sua conta do Google para ver as reservas. Só o seu e-mail tem acesso.</p>
-      <button class="btn-google" id="btn-entrar">Entrar com Google</button>
+      <p style="font-size:15px;line-height:1.6;margin-bottom:14px;">Entre com seu e-mail e uma senha só do painel para ver as reservas. Só o seu e-mail tem acesso.</p>
+      <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px;">Seu e-mail</label>
+      <input id="login-email" type="email" value="eng.edificacoesestruturais@gmail.com" autocomplete="username"
+        style="width:100%;padding:13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:15px;margin-bottom:12px;">
+      <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px;">Senha do painel</label>
+      <input id="login-senha" type="password" autocomplete="current-password" placeholder="Sua senha do painel"
+        style="width:100%;padding:13px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:15px;margin-bottom:14px;">
+      <button class="btn-google" id="btn-entrar-email">Entrar</button>
+      <button class="btn-google" id="btn-criar-acesso" style="background:transparent;color:var(--gold);border:1px solid var(--gold);margin-top:10px;">Primeira vez: criar meu acesso</button>
+      <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:12px;">Na primeira vez, invente uma senha de pelo menos 6 caracteres, só para este painel, e toque em "criar meu acesso". Depois é só entrar com ela.</p>
+      <button class="btn-google" id="btn-entrar" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:14px;">Entrar com Google</button>
       <p id="erro-login" style="color:var(--danger);font-size:14px;margin-top:12px;display:none;"></p>
     </div>
     <div id="area-painel" style="display:none;">
@@ -83,6 +92,37 @@
       }
     });
     document.getElementById("btn-sair").addEventListener("click", () => auth.signOut());
+
+    function dadosLogin() {
+      return {
+        email: document.getElementById("login-email").value.trim(),
+        senha: document.getElementById("login-senha").value
+      };
+    }
+    function mostrarErroLogin(e) {
+      const msgs = {
+        "auth/invalid-credential": "E-mail ou senha não conferem. Se é a primeira vez, toque em criar meu acesso.",
+        "auth/user-not-found": "Acesso ainda não criado. Toque em criar meu acesso.",
+        "auth/wrong-password": "Senha errada. Confira e tente de novo.",
+        "auth/email-already-in-use": "Esse acesso já foi criado. É só tocar em Entrar com a senha que você criou.",
+        "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+        "auth/invalid-email": "Confira o e-mail digitado."
+      };
+      erroLogin.textContent = msgs[e.code] || ("Não consegui entrar: " + e.message);
+      erroLogin.style.display = "block";
+    }
+    document.getElementById("btn-entrar-email").addEventListener("click", async () => {
+      erroLogin.style.display = "none";
+      const d = dadosLogin();
+      try { await auth.signInWithEmailAndPassword(d.email, d.senha); }
+      catch (e) { mostrarErroLogin(e); }
+    });
+    document.getElementById("btn-criar-acesso").addEventListener("click", async () => {
+      erroLogin.style.display = "none";
+      const d = dadosLogin();
+      try { await auth.createUserWithEmailAndPassword(d.email, d.senha); }
+      catch (e) { mostrarErroLogin(e); }
+    });
 
     function formatarReais(v) {
       return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
