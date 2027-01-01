@@ -326,6 +326,8 @@
         Selecione um serviço, uma data e um horário acima.
       </div>
       <p class="error-msg" id="erro">Preencha seu nome, selecione o serviço, a data e o horário.</p>
+      <label for="comprovante">Comprovante do Pix (foto ou arquivo)</label>
+      <input type="file" id="comprovante" accept="image/*,.pdf" />
       <button class="btn-submit" id="btn-confirmar">Enviar comprovante e confirmar no WhatsApp</button>
     </div>
 
@@ -472,14 +474,25 @@
       atualizarResumo();
     }
 
+    function horarioJaPassou(h) {
+      const hoje = new Date();
+      const hojeStr = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");
+      if (!inputData.value || inputData.value > hojeStr) return false;
+      if (inputData.value < hojeStr) return true;
+      const partes = h.split(":");
+      const quando = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), Number(partes[0]), Number(partes[1]));
+      return quando <= hoje;
+    }
+
     function renderizarHorarios() {
       listaHorarios.innerHTML = "";
+      if (horarioSelecionado && horarioJaPassou(horarioSelecionado)) horarioSelecionado = null;
       HORARIOS.forEach((h) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "time-btn" + (horarioSelecionado === h ? " selected" : "");
         btn.textContent = h;
-        btn.disabled = horariosOcupados.has(h);
+        btn.disabled = horariosOcupados.has(h) || horarioJaPassou(h);
         btn.addEventListener("click", () => {
           horarioSelecionado = h;
           renderizarHorarios();
@@ -614,10 +627,19 @@
         `*Restante no local:* ${formatarReais(valorRestante())}\n\n` +
         `Segue o comprovante do Pix em anexo.`;
 
+      const arquivo = document.getElementById("comprovante").files[0];
+      if (arquivo && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+        try {
+          await navigator.share({ files: [arquivo], text: mensagem });
+          return;
+        } catch (e) { if (e && e.name === "AbortError") return; }
+      }
       const url = `https://wa.me/${TELEFONE_BARBEARIA}?text=${encodeURIComponent(mensagem)}`;
       window.open(url, "_blank");
     });
 
+    const hojeIni = new Date();
+    inputData.min = hojeIni.getFullYear() + "-" + String(hojeIni.getMonth() + 1).padStart(2, "0") + "-" + String(hojeIni.getDate()).padStart(2, "0");
     renderizarServicos();
     renderizarHorarios();
     atualizarResumo();
