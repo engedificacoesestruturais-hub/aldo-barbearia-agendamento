@@ -133,8 +133,10 @@
       return d + "/" + m + "/" + a;
     }
 
-    async function confirmar(id) {
+    async function confirmar(id, data, hora) {
       await db.collection("reservas").doc(id).update({ status: "confirmada" });
+      const docId = data + "_" + String(hora).replace(":", "");
+      try { await db.collection("horarios_ocupados").doc(docId).update({ status: "confirmada" }); } catch (e) {}
     }
     async function cancelar(id, data, hora) {
       if (!confirm("Cancelar esta reserva e liberar o horário?")) return;
@@ -183,7 +185,7 @@
             const bConf = document.createElement("button");
             bConf.className = "btn-confirmar";
             bConf.textContent = "Confirmar";
-            bConf.addEventListener("click", () => confirmar(r.id));
+            bConf.addEventListener("click", () => confirmar(r.id, r.data, r.hora));
             const bCanc = document.createElement("button");
             bCanc.className = "btn-cancelar";
             bCanc.textContent = "Cancelar";
