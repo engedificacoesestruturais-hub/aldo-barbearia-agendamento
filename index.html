@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aldo Barbearia — Agendamento Online</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181c24;
+      --surface: #222733;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --gold: #d4a853;
+      --gold-dark: #b68c3d;
+      --border: #2c3342;
+      --success: #22c55e;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 40px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 22px;
+      padding: 18px 16px;
+      background: linear-gradient(145deg, #1b2029, #13161d);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(212, 168, 83, 0.12);
+      border: 1px solid rgba(212, 168, 83, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--gold);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="tel"],
+    input[type="date"],
+    select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--gold);
+    }
+
+    .service-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .service-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .service-item.selected {
+      border-color: var(--gold);
+      background: rgba(212, 168, 83, 0.12);
+    }
+
+    .service-name {
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .service-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .service-price {
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 15px;
+      white-space: nowrap;
+      margin-left: 10px;
+    }
+
+    .time-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .time-btn {
+      padding: 10px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .time-btn.selected {
+      background: var(--gold);
+      color: #111318;
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+
+    .summary {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #e5e7eb;
+    }
+
+    .summary strong {
+      color: var(--gold);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      background: var(--success);
+      color: #052e16;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-submit:active {
+      opacity: 0.85;
+    }
+
+    .error-msg {
+      color: #f87171;
+      font-size: 13px;
+      margin-top: 8px;
+      display: none;
+      text-align: center;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Agendamento Online</span>
+      <h1>Aldo Barbearia</h1>
+      <p>Escolha seu serviço, data e horário em segundos.</p>
+    </header>
+
+    <div class="card">
+      <div class="card-title">1. Seus dados</div>
+      <label for="nome">Seu nome</label>
+      <input type="text" id="nome" placeholder="Ex.: Carlos Silva" />
+
+      <label for="telefone">WhatsApp para contato</label>
+      <input type="tel" id="telefone" placeholder="(74) 99999-9999" />
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. Escolha o serviço</div>
+      <div class="service-grid" id="lista-servicos"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3. Data e horário</div>
+      <label for="data">Data desejada</label>
+      <input type="date" id="data" />
+
+      <label>Horários disponíveis</label>
+      <div class="time-grid" id="lista-horarios"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">4. Pagamento</div>
+      <label for="pagamento">Como prefere pagar?</label>
+      <select id="pagamento">
+        <option value="Pix (antecipado ou no local)">Pix (antecipado ou no local)</option>
+        <option value="Cartão no local">Cartão no local</option>
+        <option value="Dinheiro no local">Dinheiro no local</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Resumo do agendamento</div>
+      <div class="summary" id="resumo">
+        Selecione um serviço, uma data e um horário acima.
+      </div>
+      <p class="error-msg" id="erro">Preencha seu nome, selecione o serviço, a data e o horário.</p>
+      <button class="btn-submit" id="btn-confirmar">Confirmar pelo WhatsApp</button>
+    </div>
+
+    <footer>
+      Aldo Barbearia • Agendamento rápido sem baixar aplicativo
+    </footer>
+  </div>
+
+  <script>
+    // Troque pelo número oficial da barbearia (55 + DDD + número, apenas dígitos)
+    const TELEFONE_BARBEARIA = "5574999999999";
+
+    const SERVICOS = [
+      { nome: "Corte masculino", duracao: "40 min", preco: "R$ 35,00" },
+      { nome: "Barba completa", duracao: "30 min", preco: "R$ 25,00" },
+      { nome: "Corte + Barba", duracao: "60 min", preco: "R$ 55,00" },
+      { nome: "Pezinho / Acabamento", duracao: "15 min", preco: "R$ 15,00" },
+      { nome: "Sobrancelha", duracao: "15 min", preco: "R$ 15,00" }
+    ];
+
+    const HORARIOS = [
+      "08:00", "08:45", "09:30", "10:15",
+      "11:00", "14:00", "14:45", "15:30",
+      "16:15", "17:00", "17:45", "18:30"
+    ];
+
+    let servicoSelecionado = SERVICOS[0];
+    let horarioSelecionado = null;
+
+    const listaServicos = document.getElementById("lista-servicos");
+    const listaHorarios = document.getElementById("lista-horarios");
+    const inputData = document.getElementById("data");
+    const inputNome = document.getElementById("nome");
+    const inputTelefone = document.getElementById("telefone");
+    const selectPagamento = document.getElementById("pagamento");
+    const resumo = document.getElementById("resumo");
+    const erro = document.getElementById("erro");
+
+    // Define data mínima como hoje
+    const hoje = new Date();
+    const ano = hoje.getFullYear();
+    const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoje.getDate()).padStart(2, "0");
+    const hojeFormatado = `${ano}-${mes}-${dia}`;
+    inputData.min = hojeFormatado;
+    inputData.value = hojeFormatado;
+
+    function formatarDataBR(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
+    function renderizarServicos() {
+      listaServicos.innerHTML = "";
+      SERVICOS.forEach((s) => {
+        const div = document.createElement("div");
+        div.className = "service-item" + (servicoSelecionado.nome === s.nome ? " selected" : "");
+        div.innerHTML = `
+          <div>
+            <div class="service-name">${s.nome}</div>
+            <div class="service-meta">Duração média: ${s.duracao}</div>
+          </div>
+          <div class="service-price">${s.preco}</div>
+        `;
+        div.addEventListener("click", () => {
+          servicoSelecionado = s;
+          renderizarServicos();
+          atualizarResumo();
+        });
+        listaServicos.appendChild(div);
+      });
+    }
+
+    function renderizarHorarios() {
+      listaHorarios.innerHTML = "";
+      HORARIOS.forEach((h) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "time-btn" + (horarioSelecionado === h ? " selected" : "");
+        btn.textContent = h;
+        btn.addEventListener("click", () => {
+          horarioSelecionado = h;
+          renderizarHorarios();
+          atualizarResumo();
+        });
+        listaHorarios.appendChild(btn);
+      });
+    }
+
+    function atualizarResumo() {
+      const dataBR = formatarDataBR(inputData.value);
+      resumo.innerHTML = `
+        <strong>Serviço:</strong> ${servicoSelecionado.nome} (${servicoSelecionado.preco})<br>
+        <strong>Data:</strong> ${dataBR || "Não selecionada"}<br>
+        <strong>Horário:</strong> ${horarioSelecionado || "Não selecionado"}<br>
+        <strong>Pagamento:</strong> ${selectPagamento.value}
+      `;
+    }
+
+    [inputData, selectPagamento].forEach((el) => el.addEventListener("change", atualizarResumo));
+
+    document.getElementById("btn-confirmar").addEventListener("click", () => {
+      const nome = inputNome.value.trim();
+      const tel = inputTelefone.value.trim();
+      const data = inputData.value;
+
+      if (!nome || !servicoSelecionado || !data || !horarioSelecionado) {
+        erro.style.display = "block";
+        return;
+      }
+      erro.style.display = "none";
+
+      const dataBR = formatarDataBR(data);
+      const mensagem =
+        `Olá, Aldo Barbearia! Quero confirmar meu agendamento:\n\n` +
+        `*Cliente:* ${nome}\n` +
+        (tel ? `*WhatsApp:* ${tel}\n` : "") +
+        `*Serviço:* ${servicoSelecionado.nome} (${servicoSelecionado.preco})\n` +
+        `*Data:* ${dataBR}\n` +
+        `*Horário:* ${horarioSelecionado}\n` +
+        `*Pagamento:* ${selectPagamento.value}`;
+
+      const url = `https://wa.me/${TELEFONE_BARBEARIA}?text=${encodeURIComponent(mensagem)}`;
+      window.open(url, "_blank");
+    });
+
+    renderizarServicos();
+    renderizarHorarios();
+    atualizarResumo();
+  </script>
+</body>
+</html>
