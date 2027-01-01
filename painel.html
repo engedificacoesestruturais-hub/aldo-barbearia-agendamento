@@ -49,7 +49,8 @@
       <button class="btn-google" id="btn-entrar-email">Entrar</button>
       <button class="btn-google" id="btn-criar-acesso" style="background:transparent;color:var(--gold);border:1px solid var(--gold);margin-top:10px;">Primeira vez: criar meu acesso</button>
       <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:12px;">Na primeira vez, invente uma senha de pelo menos 6 caracteres, só para este painel, e toque em "criar meu acesso". Depois é só entrar com ela.</p>
-      <button class="btn-google" id="btn-entrar" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:14px;">Entrar com Google</button>
+      <button class="btn-google" id="btn-esqueci" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:14px;">Esqueci minha senha</button>
+      <button class="btn-google" id="btn-entrar" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:10px;">Entrar com Google</button>
       <p id="erro-login" style="color:var(--danger);font-size:14px;margin-top:12px;display:none;"></p>
     </div>
     <div id="area-painel" style="display:none;">
@@ -116,6 +117,16 @@
       const d = dadosLogin();
       try { await auth.signInWithEmailAndPassword(d.email, d.senha); }
       catch (e) { mostrarErroLogin(e); }
+    });
+    document.getElementById("btn-esqueci").addEventListener("click", async () => {
+      erroLogin.style.display = "none";
+      const d = dadosLogin();
+      try {
+        await auth.sendPasswordResetEmail(d.email);
+        erroLogin.style.color = "var(--success)";
+        erroLogin.textContent = "Enviei um link para o seu e-mail. Abra ele, crie uma senha nova e use a mesma no painel e no aplicativo.";
+        erroLogin.style.display = "block";
+      } catch (e) { mostrarErroLogin(e); }
     });
     document.getElementById("btn-criar-acesso").addEventListener("click", async () => {
       erroLogin.style.display = "none";
