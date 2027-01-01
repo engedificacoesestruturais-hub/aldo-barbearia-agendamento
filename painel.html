@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aldo Barbearia — Painel do Barbeiro</title>
+  <style>
+    :root { --bg:#0f1115; --card:#181c24; --surface:#222733; --text:#f3f4f6; --muted:#9ca3af; --gold:#d4a853; --border:#2c3342; --success:#22c55e; --danger:#ef4444; --radius:14px; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+    body { background:var(--bg); color:var(--text); min-height:100vh; padding:20px 14px 40px; display:flex; justify-content:center; }
+    .container { width:100%; max-width:520px; }
+    header { text-align:center; margin-bottom:18px; padding:18px 16px; background:linear-gradient(145deg,#1b2029,#13161d); border:1px solid var(--border); border-radius:var(--radius); }
+    header h1 { font-size:22px; }
+    header p { color:var(--muted); font-size:14px; margin-top:4px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:12px; }
+    .reserva-topo { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+    .nome { font-weight:700; font-size:16px; }
+    .status { font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; text-transform:uppercase; letter-spacing:.5px; }
+    .status.pendente { background:rgba(212,168,83,.15); color:var(--gold); border:1px solid rgba(212,168,83,.4); }
+    .status.confirmada { background:rgba(34,197,94,.15); color:var(--success); border:1px solid rgba(34,197,94,.4); }
+    .status.cancelada { background:rgba(239,68,68,.12); color:var(--danger); border:1px solid rgba(239,68,68,.4); }
+    .detalhes { font-size:14px; line-height:1.65; color:#e5e7eb; }
+    .detalhes strong { color:var(--gold); }
+    .acoes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+    button { padding:12px; border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; border:none; }
+    .btn-confirmar { background:var(--success); color:#052e16; }
+    .btn-cancelar { background:transparent; color:var(--danger); border:1px solid var(--danger); }
+    .btn-google { width:100%; background:var(--gold); color:#111318; padding:15px; font-size:16px; }
+    .btn-sair { background:transparent; color:var(--muted); border:1px solid var(--border); padding:8px 14px; font-size:13px; }
+    .topo-usuario { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:13px; color:var(--muted); }
+    .vazio { text-align:center; color:var(--muted); padding:24px 0; font-size:15px; }
+    a.whats { color:var(--success); text-decoration:none; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Aldo Barbearia</h1>
+      <p>Painel do barbeiro — reservas da página online</p>
+    </header>
+    <div id="area-login" class="card">
+      <p style="font-size:15px;line-height:1.6;margin-bottom:14px;">Entre com sua conta do Google para ver as reservas. Só o seu e-mail tem acesso.</p>
+      <button class="btn-google" id="btn-entrar">Entrar com Google</button>
+      <p id="erro-login" style="color:var(--danger);font-size:14px;margin-top:12px;display:none;"></p>
+    </div>
+    <div id="area-painel" style="display:none;">
+      <div class="topo-usuario">
+        <span id="usuario-email"></span>
+        <button class="btn-sair" id="btn-sair">Sair</button>
+      </div>
+      <div id="lista-reservas"></div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyC0GIWcv0deSbV8vMvf7vrvwVw0Fxja98w",
+      authDomain: "aldo-barbearia.firebaseapp.com",
+      projectId: "aldo-barbearia",
+      storageBucket: "aldo-barbearia.firebasestorage.app",
+      messagingSenderId: "123978634712",
+      appId: "1:123978634712:web:c50e0058d04844273acead"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const areaLogin = document.getElementById("area-login");
+    const areaPainel = document.getElementById("area-painel");
+    const lista = document.getElementById("lista-reservas");
+    const erroLogin = document.getElementById("erro-login");
+
+    document.getElementById("btn-entrar").addEventListener("click", async () => {
+      erroLogin.style.display = "none";
+      try {
+        await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      } catch (e) {
+        erroLogin.textContent = "Não consegui entrar: " + e.message;
+        erroLogin.style.display = "block";
+      }
+    });
+    document.getElementById("btn-sair").addEventListener("click", () => auth.signOut());
+
+    function formatarReais(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+    function formatarDataBR(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return d + "/" + m + "/" + a;
+    }
+
+    async function confirmar(id) {
+      await db.collection("reservas").doc(id).update({ status: "confirmada" });
+    }
+    async function cancelar(id, data, hora) {
+      if (!confirm("Cancelar esta reserva e liberar o horário?")) return;
+      await db.collection("reservas").doc(id).update({ status: "cancelada" });
+      const docId = data + "_" + String(hora).replace(":", "");
+      try { await db.collection("horarios_ocupados").doc(docId).delete(); } catch (e) {}
+    }
+
+    let pararEscuta = null;
+    auth.onAuthStateChanged((user) => {
+      if (pararEscuta) { pararEscuta(); pararEscuta = null; }
+      if (!user) {
+        areaLogin.style.display = "block";
+        areaPainel.style.display = "none";
+        return;
+      }
+      areaLogin.style.display = "none";
+      areaPainel.style.display = "block";
+      document.getElementById("usuario-email").textContent = user.email;
+      pararEscuta = db.collection("reservas").orderBy("data").onSnapshot((snap) => {
+        const reservas = [];
+        snap.forEach((doc) => reservas.push({ id: doc.id, ...doc.data() }));
+        reservas.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+        if (!reservas.length) {
+          lista.innerHTML = '<div class="card vazio">Nenhuma reserva ainda.</div>';
+          return;
+        }
+        lista.innerHTML = "";
+        reservas.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "card";
+          const whats = String(r.whatsapp || "").replace(/\D/g, "");
+          div.innerHTML =
+            '<div class="reserva-topo"><span class="nome"></span>' +
+            '<span class="status ' + r.status + '">' + r.status + '</span></div>' +
+            '<div class="detalhes">' +
+            '<strong>Serviço:</strong> ' + r.servico + ' (' + formatarReais(r.valor) + ')<br>' +
+            '<strong>Data:</strong> ' + formatarDataBR(r.data) + ' às ' + r.hora + '<br>' +
+            '<strong>Sinal (' + r.percentualSinal + '%):</strong> ' + formatarReais(r.valorSinal) + '<br>' +
+            (whats ? '<strong>WhatsApp:</strong> <a class="whats" target="_blank" href="https://wa.me/55' + whats + '">' + r.whatsapp + '</a>' : '') +
+            '</div>';
+          div.querySelector(".nome").textContent = r.nome;
+          if (r.status === "pendente") {
+            const acoes = document.createElement("div");
+            acoes.className = "acoes";
+            const bConf = document.createElement("button");
+            bConf.className = "btn-confirmar";
+            bConf.textContent = "Confirmar";
+            bConf.addEventListener("click", () => confirmar(r.id));
+            const bCanc = document.createElement("button");
+            bCanc.className = "btn-cancelar";
+            bCanc.textContent = "Cancelar";
+            bCanc.addEventListener("click", () => cancelar(r.id, r.data, r.hora));
+            acoes.appendChild(bConf);
+            acoes.appendChild(bCanc);
+            div.appendChild(acoes);
+          }
+          lista.appendChild(div);
+        });
+      }, (erro) => {
+        lista.innerHTML = '<div class="card vazio">Sem acesso às reservas com esta conta.<br>' + erro.message + '</div>';
+      });
+    });
+  </script>
+</body>
+</html>
